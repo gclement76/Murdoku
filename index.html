@@ -150,6 +150,7 @@ dialog ul{padding-left:20px}
 dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 dialog .row button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer;font-weight:600}
 dialog .row button.pri{background:var(--acc);border-color:var(--acc);color:#1d1424}
+dialog .row button:disabled{opacity:.75;cursor:progress}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--deep);color:#fff;padding:12px 18px;border-radius:12px;border-left:5px solid var(--acc);opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:9}
 #toast.on{opacity:1}
 </style>
@@ -364,7 +365,7 @@ function fromBank(b){
     sol:b.sol.map(i=>({r:Math.floor(i/N),c:i%N})),roomName:b.roomName,people:b.people,clues:b.clues.map(c=>({who:c.who,text:c.text.replace(/ que ([AEIOUYÉÈH])/g," qu'$1")}))};
 }
 // Réserve d'affaires : on prépare en arrière-plan la prochaine partie de chaque niveau
-// (2 d'avance pour le niveau en cours, 1 pour les autres), gardées dans le navigateur.
+// (une d'avance par niveau, le niveau en cours en priorité), gardées dans le navigateur.
 const SIZE=[6,7,8],QK='murdoku.reserve.v1',BK='murdoku.banque.v1';
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let reserve=store.get(QK,null);
@@ -383,13 +384,16 @@ function onGen(e){
     if(waiting===lvl){waiting=-1;startGame(P,lvl)}
     else{reserve[lvl].push(P);store.set(QK,reserve)}
   }
+  updateNewBtn();
   fill();
 }
 function fill(){
+  // le niveau en cours passe avant : on interrompt la préparation d'un autre niveau
+  if(job>=0&&job!==curLvl&&worker&&(waiting===curLvl||!reserve[curLvl].length)){worker.terminate();worker=null;job=-1}
   if(job>=0)return;
   if(!worker)worker=makeWorker();
   if(!worker)return;
-  const want=l=>l===curLvl?2:1;
+  const want=l=>1;
   const l=waiting>=0?waiting:[curLvl,0,1,2].find(l=>reserve[l].length<want(l));
   if(l==null)return;
   job=l;worker.postMessage({N:SIZE[l],lvl:l});
@@ -407,13 +411,17 @@ function startGame(P,lvl){
   S={P,lvl,place:Array(P.N).fill(-1),marks:[],elapsed:0,hints:0,done:false};sel=-1;hist=[];render();fill();
 }
 const LOADING=$('board').innerHTML;
-function setBusy(on){
-  const b=$('new');b.disabled=on;b.innerHTML=on?'<span class="spin" aria-hidden="true"></span> Génération…':'Nouvelle affaire';
-  $('board').setAttribute('aria-busy',on);
+function setBusy(on){$('board').setAttribute('aria-busy',on);updateNewBtn()}
+// « Nouvelle affaire » n'est cliquable que si l'affaire suivante du niveau est prête en mémoire
+function ready(){return reserve[curLvl].length>0}
+function updateNewBtn(){
+  const ok=ready(),html=ok?'Nouvelle affaire':'<span class="spin" aria-hidden="true"></span> Préparation…';
+  const tip=ok?'':'La prochaine affaire se prépare, vous pouvez continuer à jouer.';
+  document.querySelectorAll('#new,#acRow [data-n]').forEach(b=>{b.disabled=!ok;b.innerHTML=html;b.title=tip});
 }
 function newGame(){
   const lvl=+$('lvl').value;curLvl=lvl;waiting=-1;
-  if(reserve[lvl].length){const P=reserve[lvl].shift();store.set(QK,reserve);return startGame(P,lvl)}
+  if(reserve[lvl].length){const P=reserve[lvl].shift();store.set(QK,reserve);updateNewBtn();return startGame(P,lvl)}
   if(lvl===2&&BANK.length)return startGame(bankPick(),lvl);
   // rien d'avance pour ce niveau : on le génère tout de suite, en priorité
   S=null;
@@ -539,9 +547,9 @@ $('acRow').addEventListener('click',e=>{
     $('acT').textContent=good?'Affaire résolue !':'Erreur judiciaire…';
     $('acP').textContent=good?`Bien vu : ${P.people[m].name} était seul${P.people[m].g==='f'?'e':''} avec Victor (${room}). Temps : ${$('stat').textContent.replace('⏱ ','')}.`
       :`Le coupable était ${P.people[m].name}, ${P.people[m].g==='f'?'la seule suspecte':'le seul suspect'} dans la même pièce que Victor (${room}).`;
-    $('acRow').innerHTML='<button class="pri" data-n>Nouvelle affaire</button><button data-x>Fermer</button>';
+    $('acRow').innerHTML='<button class="pri" data-n>Nouvelle affaire</button><button data-x>Fermer</button>';updateNewBtn();
     tick();
-  }else if(b.dataset.n!=null){$('accuse').close();newGame()}
+  }else if(b.dataset.n!=null){if(!ready())return;$('accuse').close();newGame()}
   else $('accuse').close();
 });
 
@@ -576,7 +584,7 @@ $('hintBtn').onclick=()=>{
   sel=-1;render();check();
 };
 $('accBtn').onclick=()=>{if(S&&!S.done&&solved())check()};
-$('new').onclick=newGame;
+$('new').onclick=()=>{if(ready())newGame()};
 $('lvl').onchange=newGame;
 $('rulesBtn').onclick=()=>$('rules').showModal();
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());

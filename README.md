@@ -20,7 +20,7 @@ Jeu de déduction qui mélange sudoku et enquête policière, dans une seule pag
 
 Les parties sont illimitées pour les trois niveaux. Le générateur crée un plan de pièces, une solution, des meubles, puis ajoute des indices jusqu'à ce qu'il ne reste qu'une solution, et retire enfin ceux qui ne servent à rien.
 
-Pour ne pas faire attendre, le jeu prépare la partie suivante en arrière-plan (dans un Web Worker) pendant qu'on joue : deux d'avance pour le niveau en cours, une pour les autres. Elles sont gardées dans le navigateur (`localStorage`) et survivent à un rechargement. Si aucune affaire 8×8 n'est encore prête, le jeu pioche dans une banque de 44 affaires vérifiées, en évitant celles déjà jouées.
+Pour ne pas faire attendre, le jeu prépare la partie suivante en arrière-plan (dans un Web Worker) pendant qu'on joue : une d'avance par niveau, le niveau en cours en priorité. « Nouvelle affaire » lance l'affaire prête et reste grisé (« Préparation… ») le temps que la suivante soit générée ; on continue à jouer pendant ce temps. Elles sont gardées dans le navigateur (`localStorage`) et survivent à un rechargement. Si aucune affaire 8×8 n'est encore prête, le jeu pioche dans une banque de 44 affaires vérifiées, en évitant celles déjà jouées.
 
 ## Tests
 
