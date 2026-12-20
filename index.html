@@ -52,10 +52,19 @@ main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-templ
 #board{display:grid;width:100%;aspect-ratio:1;background:#3b2f2a;border:4px solid #2a201c;border-radius:6px;box-shadow:0 14px 30px -14px #0008;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .cell{position:relative;border:0 solid #2a201c;border-top-width:1px;border-left-width:1px;display:grid;place-items:center;cursor:pointer;container-type:size}
 .cell.wt{border-top-width:3px}.cell.wl{border-left-width:3px}
-.lab{position:absolute;top:2px;left:3px;font-size:max(9px,14cqw);line-height:1;color:#2a201c99;font-weight:700;white-space:nowrap;pointer-events:none;z-index:2}
+.lab{position:absolute;top:2px;left:3px;font-size:max(9px,14cqw);line-height:1;color:#2a201cb3;font-weight:700;white-space:nowrap;pointer-events:none;z-index:5;padding:1px 3px;border-radius:4px;background:inherit}
 .ob{font-size:52cqw;line-height:1;opacity:.95}
 .cell.tapis::after{content:"";position:absolute;inset:14%;border-radius:4px;background:repeating-linear-gradient(45deg,#b8463f 0 4px,#cf6a52 4px 8px);border:2px solid #8a2f2a;opacity:.85}
-.cell.has .ob{opacity:.35}
+.cell.has .ob{display:none}
+.cell.on .tok{inset:16% 22% 22% 16%;font-size:36cqw}
+.cell.on.tapis::after{inset:6%}
+.lab~.tok{inset:28% 16% 8% 16%;font-size:36cqw}
+.cell.on .lab~.tok{inset:28% 26% 12% 14%;font-size:32cqw}
+.under{position:absolute;right:3%;bottom:3%;width:44%;height:44%;border-radius:50%;background:#fffdf7;border:2px solid #2a201c;display:grid;place-items:center;font-size:27cqw;line-height:1;z-index:4;box-shadow:0 2px 0 #0003}
+.under i{display:block;width:58%;height:58%;border-radius:2px;background:repeating-linear-gradient(45deg,#b8463f 0 2px,#cf6a52 2px 4px);border:1px solid #8a2f2a}
+.who .where{display:block;font-size:13px;color:var(--soft);margin-top:1px}
+#accBtn{background:var(--acc);border-color:var(--acc);color:#1d1424;font-weight:700}
+#accBtn[hidden]{display:none}
 .tok{position:absolute;inset:12%;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:44cqw;color:#fff;box-shadow:0 3px 0 #0004,inset 0 -3px 0 #0002;z-index:3;animation:pop .15s}
 .tok.vic{background:#e9e4ee!important;color:#2a1b33;border:2px dashed #2a1b33}
 .cell.bad .tok{outline:3px solid var(--red);outline-offset:2px}
@@ -77,6 +86,7 @@ main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-templ
     <button id="hintBtn">Indice</button>
     <button id="undoBtn">Annuler</button>
     <button id="clearBtn">Tout effacer</button>
+    <button id="accBtn" hidden>Désigner le coupable</button>
   </div>
   <div id="board"><div class="gen">Génération de l'affaire…</div></div>
   <div class="legend">
@@ -192,7 +202,7 @@ function evalClue(cl,pos,P){
 
 function clueText(cl,P){
   const n=i=>P.people[i].name,f=i=>P.people[i].g==='f';
-  const A=n(cl.who[0]),B=cl.who[1]!=null?n(cl.who[1]):'';
+  const A=n(cl.who[0]),B=cl.who[1]!=null?n(cl.who[1]):'',que=cl.who[1]!=null&&/^[AEIOUYÉÈH]/.test(B)?"qu'"+B:'que '+B;
   switch(cl.t){
     case'in':return`${A} est dans ${ROOM_DET[P.roomName[cl.v]]}.`;
     case'notin':return`${A} n'est pas dans ${ROOM_DET[P.roomName[cl.v]]}.`;
@@ -200,10 +210,10 @@ function clueText(cl,P){
     case'adj':return`${A} est ${OBJ[cl.v].adj}.`;
     case'edge':return`${A} est contre un mur extérieur.`;
     case'corner':return`${A} est dans un coin de la maison.`;
-    case'same':return`${A} est dans la même pièce que ${B}.`;
-    case'diff':return`${A} n'est pas dans la même pièce que ${B}.`;
-    case'above':return`${A} est plus haut que ${B} sur le plan.`;
-    case'left':return`${A} est plus à gauche que ${B} sur le plan.`;
+    case'same':return`${A} est dans la même pièce ${que}.`;
+    case'diff':return`${A} n'est pas dans la même pièce ${que}.`;
+    case'above':return`${A} est plus haut ${que} sur le plan.`;
+    case'left':return`${A} est plus à gauche ${que} sur le plan.`;
     case'alone':return`${A} est ${f(cl.who[0])?'seule':'seul'} dans sa pièce.`;
   }
 }
@@ -321,12 +331,12 @@ const BANK=JSON.parse($('bank').textContent);
 const COL=['#c0392b','#2471a3','#7d3c98','#138d75','#ca6f1e','#b03a6e','#34495e'];
 const RC=['#f4cdb8','#c9dff0','#ddd0ee','#cfe8cf','#f5e2a0','#f0c9d6'];
 const CODE={c:'chaise',l:'lit',t:'tapis',p:'plante',r:'table',e:'etagere'};
-let S=null,sel=-1,mark=false,hist=[],timer=null,worker=null;
+let S=null,sel=-1,mark=false,hist=[],worker=null;
 
 function fromBank(b){
   const N=8;
   return {N,victim:7,rooms:[...b.rooms].map(Number),obj:[...b.obj].map(ch=>CODE[ch]||null),
-    sol:b.sol.map(i=>({r:Math.floor(i/N),c:i%N})),roomName:b.roomName,people:b.people,clues:b.clues};
+    sol:b.sol.map(i=>({r:Math.floor(i/N),c:i%N})),roomName:b.roomName,people:b.people,clues:b.clues.map(c=>({who:c.who,text:c.text.replace(/ que ([AEIOUYÉÈH])/g," qu'$1")}))};
 }
 function getWorker(){
   if(worker)return worker;
@@ -357,6 +367,11 @@ function conflicts(){
   }
   return bad;
 }
+function where(p){
+  const i=S.place[p];if(i<0)return'';
+  const P=S.P,N=P.N,o=P.obj[i];
+  return `<span class="where">📍 ${esc(G.ROOMS[P.roomName[P.rooms[i]]])} · ligne ${Math.floor(i/N)+1}, col. ${i%N+1}${o?' · '+esc(G.OBJ[o].on):''}</span>`;
+}
 function render(){
   const P=S.P,N=P.N,bad=conflicts(),first={};
   P.rooms.forEach((r,i)=>{if(!(r in first))first[r]=i});
@@ -369,11 +384,13 @@ function render(){
     if(c>0&&P.rooms[i-1]!==room)cls.push('wl');
     if(o==='tapis')cls.push('tapis');
     if(p!=null)cls.push('has');
+    if(p!=null&&o)cls.push('on');
     if(p!=null&&bad.has(p))cls.push('bad');
     const name=G.ROOMS[P.roomName[room]];
     let inner=first[room]===i?`<span class="lab">${esc(name)}</span>`:'';
     if(o&&G.OBJ[o].e)inner+=`<span class="ob">${G.OBJ[o].e}</span>`;
     if(p!=null)inner+=`<span class="tok${isVic(p)?' vic':''}" style="background:${color(p)}">${isVic(p)?'☠':esc(initial(p))}</span>`;
+    if(p!=null&&o)inner+=`<span class="under" title="${esc(G.OBJ[o].on)}">${o==='tapis'?'<i></i>':G.OBJ[o].e}</span>`;
     else if(S.marks.includes(i))inner+='<span class="mk">✕</span>';
     const lbl=`${name}, ligne ${r+1}, colonne ${c+1}${o?', '+o:''}${p!=null?', '+P.people[p].name:''}`;
     return `<div class="${cls.join(' ')}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(lbl)}" style="background-color:${RC[room%RC.length]}">${inner}</div>`;
@@ -382,9 +399,10 @@ function render(){
     const L=P.clues.filter(c=>c.who===p);
     return `<button class="who${sel===p?' sel':''}${S.place[p]>=0?' done':''}" data-p="${p}" aria-pressed="${sel===p}">
       <span class="av${isVic(p)?' vic':''}" style="background:${color(p)}">${isVic(p)?'☠':esc(initial(p))}</span>
-      <span><span class="nm">${esc(pp.name)}${isVic(p)?'<small>la victime</small>':''}</span>
+      <span><span class="nm">${esc(pp.name)}${isVic(p)?'<small>la victime</small>':''}</span>${where(p)}
       ${L.length?`<ul>${L.map(c=>`<li>${esc(c.text)}</li>`).join('')}</ul>`:'<ul><li>Aucun indice direct.</li></ul>'}</span></button>`;
   }).join('');
+  $('accBtn').hidden=S.done||!solved();
   tick();
 }
 function tick(){
@@ -415,6 +433,7 @@ function clickCell(i,el){
   const m=S.marks.indexOf(i);if(m>=0)S.marks.splice(m,1);
   sel=-1;render();check();
 }
+function solved(){const N=S.P.N;return S.place.every((c,p)=>c===S.P.sol[p].r*N+S.P.sol[p].c)}
 function check(){
   const P=S.P,N=P.N;
   if(S.place.some(c=>c<0))return;
@@ -435,7 +454,7 @@ $('acRow').addEventListener('click',e=>{
   if(b.dataset.acc!=null){
     const P=S.P,m=murderer(),N=P.N,v=P.sol[P.victim];
     const room=G.ROOMS[P.roomName[P.rooms[v.r*N+v.c]]].toLowerCase();
-    S.done=true;
+    S.done=true;$('accBtn').hidden=true;
     const good=+b.dataset.acc===m;
     $('acT').textContent=good?'Affaire résolue !':'Erreur judiciaire…';
     $('acP').textContent=good?`Bien vu : ${P.people[m].name} était seul${P.people[m].g==='f'?'e':''} avec Victor (${room}). Temps : ${$('stat').textContent.replace('⏱ ','')}.`
@@ -467,12 +486,14 @@ $('hintBtn').onclick=()=>{
   if(wrong.length){const p=wrong[Math.floor(Math.random()*wrong.length)];S.place[p]=-1;toast(`${P.people[p].name} n'était pas au bon endroit.`)}
   else{
     const free=S.place.map((c,p)=>c<0?p:-1).filter(p=>p>=0);
+    if(!free.length){S.hints--;hist.pop();return check()}
     const p=free[Math.floor(Math.random()*free.length)],i=want(p);
     const q=S.place.indexOf(i);if(q>=0)S.place[q]=-1;
     S.place[p]=i;toast(`${P.people[p].name} est placé${P.people[p].g==='f'?'e':''}.`);
   }
   sel=-1;render();check();
 };
+$('accBtn').onclick=()=>{if(S&&!S.done&&solved())check()};
 $('new').onclick=newGame;
 $('lvl').onchange=newGame;
 $('rulesBtn').onclick=()=>$('rules').showModal();
