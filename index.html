@@ -65,6 +65,18 @@ main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-templ
 .who .where{display:block;font-size:13px;color:var(--soft);margin-top:1px}
 #accBtn{background:var(--acc);border-color:var(--acc);color:#1d1424;font-weight:700}
 #accBtn[hidden]{display:none}
+#chips,#chipInfo{display:none}
+@media(max-width:820px){
+  #chips{display:grid;gap:6px;justify-content:space-between;margin:0 0 8px;position:sticky;top:0;z-index:6;background:var(--bg);padding:10px 4px 8px}
+  .chip{aspect-ratio:1;width:100%;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;cursor:pointer;padding:0;position:relative;box-shadow:0 2px 0 #0003}
+  .chip.vic{background:#e9e4ee!important;color:#2a1b33;border:2px dashed #2a1b33}
+  .chip.done::after{content:"✓";position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:50%;background:#3aa66a;color:#fff;font-size:11px;display:grid;place-items:center;border:2px solid var(--bg)}
+  .chip.sel{outline:3px solid var(--acc);outline-offset:3px;transform:translateY(-2px)}
+  .chip:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+  #chipInfo{display:block;margin:0 0 10px;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px;min-height:40px}
+  #chipInfo b{font-weight:700}
+  .file p.help{display:none}
+}
 .tok{position:absolute;inset:12%;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:44cqw;color:#fff;box-shadow:0 3px 0 #0004,inset 0 -3px 0 #0002;z-index:3;animation:pop .15s}
 .tok.vic{background:#e9e4ee!important;color:#2a1b33;border:2px dashed #2a1b33}
 .cell.bad .tok{outline:3px solid var(--red);outline-offset:2px}
@@ -88,6 +100,8 @@ main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-templ
     <button id="clearBtn">Tout effacer</button>
     <button id="accBtn" hidden>Désigner le coupable</button>
   </div>
+  <div id="chips" role="toolbar" aria-label="Personnes à placer"></div>
+  <p id="chipInfo" aria-live="polite"></p>
   <div id="board"><div class="gen">Génération de l'affaire…</div></div>
   <div class="legend">
     <span><b>On peut se tenir</b> sur 🪑 chaise, 🛏️ lit, <i class="rug"></i> tapis</span>
@@ -402,6 +416,11 @@ function render(){
       <span><span class="nm">${esc(pp.name)}${isVic(p)?'<small>la victime</small>':''}</span>${where(p)}
       ${L.length?`<ul>${L.map(c=>`<li>${esc(c.text)}</li>`).join('')}</ul>`:'<ul><li>Aucun indice direct.</li></ul>'}</span></button>`;
   }).join('');
+  $('chips').style.gridTemplateColumns=`repeat(${N},minmax(0,46px))`;
+  $('chips').innerHTML=P.people.map((pp,p)=>`<button class="chip${isVic(p)?' vic':''}${sel===p?' sel':''}${S.place[p]>=0?' done':''}" data-p="${p}" aria-pressed="${sel===p}" aria-label="${esc(pp.name)}${isVic(p)?', la victime':''}${S.place[p]>=0?', placé'+(pp.g==='f'?'e':''):''}" style="background:${color(p)}">${isVic(p)?'☠':esc(initial(p))}</button>`).join('');
+  if(sel>=0){const L=P.clues.filter(c=>c.who===sel).map(c=>esc(c.text.replace(P.people[sel].name+' ','').replace(/\.$/,'')));
+    $('chipInfo').innerHTML=`<b>${esc(P.people[sel].name)}</b>${L.length?' : '+L.join(' · '):' : aucun indice direct'}. Touchez une case.`}
+  else $('chipInfo').textContent=S.done?'Affaire close.':'Touchez une pastille, puis une case du plan. Le dossier complet est plus bas.';
   $('accBtn').hidden=S.done||!solved();
   tick();
 }
@@ -467,14 +486,16 @@ $('acRow').addEventListener('click',e=>{
 
 $('board').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c)clickCell(+c.dataset.i,c)});
 $('board').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){const c=e.target.closest('.cell');if(c){e.preventDefault();clickCell(+c.dataset.i,c)}}});
-$('clues').addEventListener('click',e=>{
-  const w=e.target.closest('.who');if(!w||!S||S.done)return;
+const pickPerson=e=>{
+  const w=e.target.closest('[data-p]');if(!w||!S||S.done)return;
   const p=+w.dataset.p;
   if(S.place[p]>=0&&sel!==p){save();S.place[p]=-1;sel=p;toast(`${S.P.people[p].name} retiré${S.P.people[p].g==='f'?'e':''} du plan : touchez une case.`)}
   else sel=sel===p?-1:p;
   if(mark){mark=false;$('markBtn').setAttribute('aria-pressed','false')}
   render();
-});
+};
+$('clues').addEventListener('click',pickPerson);
+$('chips').addEventListener('click',pickPerson);
 $('markBtn').onclick=()=>{mark=!mark;$('markBtn').setAttribute('aria-pressed',mark);if(mark){sel=-1;render()}};
 $('undoBtn').onclick=()=>{if(!S||S.done||!hist.length)return;const h=hist.pop();S.place=h.place;S.marks=h.marks;render()};
 $('clearBtn').onclick=()=>{if(!S||S.done)return;save();S.place.fill(-1);S.marks=[];sel=-1;render()};
