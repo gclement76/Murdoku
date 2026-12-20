@@ -12,13 +12,19 @@ Jeu de déduction qui mélange sudoku et enquête policière, dans une seule pag
 
 ## Niveaux
 
-| Niveau    | Plan | Source                                                   |
-|-----------|------|----------------------------------------------------------|
-| Facile    | 6×6  | générée à la volée                                       |
-| Moyen     | 7×7  | générée à la volée                                       |
-| Difficile | 8×8  | tirée d'une banque de 44 affaires vérifiées à l'avance   |
+| Niveau    | Plan | Génération                          |
+|-----------|------|-------------------------------------|
+| Facile    | 6×6  | ~0,01 s                             |
+| Moyen     | 7×7  | ~0,6 s en moyenne (jusqu'à ~4 s)    |
+| Difficile | 8×8  | ~9 s en médiane (jusqu'à ~40 s)     |
 
-Le générateur crée un plan de pièces, une solution, des meubles, puis ajoute des indices jusqu'à ce qu'il ne reste qu'une solution, et retire enfin ceux qui ne servent à rien. Il tourne dans un Web Worker pour ne pas figer la page.
+Les parties sont illimitées pour les trois niveaux. Le générateur crée un plan de pièces, une solution, des meubles, puis ajoute des indices jusqu'à ce qu'il ne reste qu'une solution, et retire enfin ceux qui ne servent à rien.
+
+Pour ne pas faire attendre, le jeu prépare la partie suivante en arrière-plan (dans un Web Worker) pendant qu'on joue : deux d'avance pour le niveau en cours, une pour les autres. Elles sont gardées dans le navigateur (`localStorage`) et survivent à un rechargement. Si aucune affaire 8×8 n'est encore prête, le jeu pioche dans une banque de 44 affaires vérifiées, en évitant celles déjà jouées.
+
+## Tests
+
+`node tests/check.js [n]` vérifie la banque et `n` affaires générées par niveau : solution unique, indices vrais, un seul coupable.
 
 ## Fonctions
 

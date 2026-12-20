@@ -357,20 +357,61 @@ function fromBank(b){
   return {N,victim:7,rooms:[...b.rooms].map(Number),obj:[...b.obj].map(ch=>CODE[ch]||null),
     sol:b.sol.map(i=>({r:Math.floor(i/N),c:i%N})),roomName:b.roomName,people:b.people,clues:b.clues.map(c=>({who:c.who,text:c.text.replace(/ que ([AEIOUYÉÈH])/g," qu'$1")}))};
 }
-function getWorker(){
-  if(worker)return worker;
-  try{worker=new Worker(URL.createObjectURL(new Blob([SRC+';onmessage=e=>postMessage(generate(e.data.N,e.data.d))'],{type:'text/javascript'})))}catch(e){worker=null}
-  return worker;
+// Réserve d'affaires : on prépare en arrière-plan la prochaine partie de chaque niveau
+// (2 d'avance pour le niveau en cours, 1 pour les autres), gardées dans le navigateur.
+const SIZE=[6,7,8],QK='murdoku.reserve.v1',BK='murdoku.banque.v1';
+const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let reserve=store.get(QK,null);
+reserve=[0,1,2].map(l=>Array.isArray(reserve)&&Array.isArray(reserve[l])?reserve[l].filter(P=>P&&P.N===SIZE[l]&&Array.isArray(P.clues)&&Array.isArray(P.sol)):[]);
+let job=-1,waiting=-1,curLvl=0;
+function makeWorker(){
+  try{
+    const w=new Worker(URL.createObjectURL(new Blob([SRC+';onmessage=e=>postMessage({lvl:e.data.lvl,P:generate(e.data.N,e.data.lvl)})'],{type:'text/javascript'})));
+    w.onmessage=onGen;w.onerror=()=>{w.terminate();if(worker===w)worker=null;job=-1};
+    return w;
+  }catch(e){return null}
+}
+function onGen(e){
+  const {lvl,P}=e.data;job=-1;
+  if(P){
+    if(waiting===lvl){waiting=-1;startGame(P,lvl)}
+    else{reserve[lvl].push(P);store.set(QK,reserve)}
+  }
+  fill();
+}
+function fill(){
+  if(job>=0)return;
+  if(!worker)worker=makeWorker();
+  if(!worker)return;
+  const want=l=>l===curLvl?2:1;
+  const l=waiting>=0?waiting:[curLvl,0,1,2].find(l=>reserve[l].length<want(l));
+  if(l==null)return;
+  job=l;worker.postMessage({N:SIZE[l],lvl:l});
+}
+function bankPick(){
+  let played=store.get(BK,[]);if(!Array.isArray(played))played=[];
+  let left=BANK.map((_,i)=>i).filter(i=>!played.includes(i));
+  if(!left.length){played=[];left=BANK.map((_,i)=>i)}
+  const i=left[Math.floor(Math.random()*left.length)];
+  played.push(i);store.set(BK,played);
+  return fromBank(BANK[i]);
+}
+function startGame(P,lvl){
+  S={P,lvl,place:Array(P.N).fill(-1),marks:[],elapsed:0,hints:0,done:false};sel=-1;hist=[];render();fill();
 }
 function newGame(){
-  const lvl=+$('lvl').value;
+  const lvl=+$('lvl').value;curLvl=lvl;waiting=-1;
+  if(reserve[lvl].length){const P=reserve[lvl].shift();store.set(QK,reserve);return startGame(P,lvl)}
+  if(lvl===2&&BANK.length)return startGame(bankPick(),lvl);
+  // rien d'avance pour ce niveau : on le génère tout de suite, en priorité
+  S=null;
   $('board').innerHTML='<div class="gen">Génération de l\'affaire…</div>';
-  $('clues').innerHTML='';
-  const start=P=>{S={P,lvl,place:Array(P.N).fill(-1),marks:[],elapsed:0,hints:0,done:false};sel=-1;hist=[];render()};
-  if(lvl===2&&BANK.length)return start(fromBank(BANK[Math.floor(Math.random()*BANK.length)]));
-  const N=lvl===0?6:7,w=getWorker();
-  if(w){w.onmessage=e=>e.data?start(e.data):newGame();w.postMessage({N,d:lvl})}
-  else setTimeout(()=>start(G.generate(N,lvl)),30);
+  $('clues').innerHTML='';$('chips').innerHTML='';$('chipInfo').textContent='';$('accBtn').hidden=true;
+  waiting=lvl;
+  if(job===lvl)return;
+  if(job>=0&&worker){worker.terminate();worker=null;job=-1}
+  fill();
+  if(!worker){waiting=-1;setTimeout(()=>startGame(G.generate(SIZE[lvl],lvl),lvl),30)}
 }
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -531,7 +572,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 const hot=window.claude?.hot;
 hot?.snapshot(()=>S);
 const boot=d=>{
-  if(d&&d.P&&d.place){S=d;$('lvl').value=d.lvl;render()}
+  if(d&&d.P&&d.place){S=d;curLvl=d.lvl;$('lvl').value=d.lvl;render();fill()}
   else{newGame()}
 };
 hot?.ready?hot.ready(boot):boot(hot?.data);
