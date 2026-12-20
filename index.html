@@ -133,6 +133,10 @@ main{max-width:1240px;margin:auto;padding:18px 16px 40px;display:grid;grid-templ
 
 <style>
 dialog{border:0;border-radius:16px;padding:0;max-width:min(520px,92vw);background:var(--card);color:var(--ink);box-shadow:0 30px 60px -20px #000a}
+dialog{max-height:94vh;overflow:auto}
+.mini{display:grid;width:min(100%,340px,46vh);aspect-ratio:1;margin:12px auto 4px;background:#3b2f2a;border:3px solid #2a201c;border-radius:6px;pointer-events:none}
+.mini .cell.hl{box-shadow:inset 0 0 0 999px #f2c23066}
+.mini .cell.hl.has .tok{outline:3px solid var(--acc);outline-offset:1px}
 dialog::backdrop{background:#120c16b3}
 dialog .in{padding:22px}
 dialog h3{font:400 28px/1.1 "Special Elite",monospace;margin:0 0 10px}
@@ -158,6 +162,7 @@ dialog .row button.pri{background:var(--acc);border-color:var(--acc);color:#1d14
 <dialog id="accuse"><div class="in">
   <h3 id="acT">Tout le monde est en place</h3>
   <p id="acP">Qui a tué Victor ?</p>
+  <div id="acBoard" class="mini" aria-hidden="true"></div>
   <div class="row" id="acRow"></div>
 </div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -462,6 +467,8 @@ function check(){
   $('acT').textContent='Tout le monde est en place';
   $('acP').textContent='Les positions sont exactes. Qui a tué Victor ?';
   $('acRow').innerHTML=P.people.map((pp,p)=>isVic(p)?'':`<button data-acc="${p}">${esc(pp.name)}</button>`).join('');
+  const mb=$('acBoard');mb.style.gridTemplateColumns=$('board').style.gridTemplateColumns;mb.innerHTML=$('board').innerHTML;
+  mb.querySelectorAll('[tabindex]').forEach(e=>{e.removeAttribute('tabindex');e.removeAttribute('role')});
   dlg.showModal();
 }
 function murderer(){
@@ -474,10 +481,11 @@ $('acRow').addEventListener('click',e=>{
     const P=S.P,m=murderer(),N=P.N,v=P.sol[P.victim];
     const room=G.ROOMS[P.roomName[P.rooms[v.r*N+v.c]]].toLowerCase();
     S.done=true;$('accBtn').hidden=true;
+    const R=P.rooms[v.r*N+v.c];$('acBoard').querySelectorAll('.cell').forEach(c=>c.classList.toggle('hl',P.rooms[+c.dataset.i]===R));
     const good=+b.dataset.acc===m;
     $('acT').textContent=good?'Affaire résolue !':'Erreur judiciaire…';
     $('acP').textContent=good?`Bien vu : ${P.people[m].name} était seul${P.people[m].g==='f'?'e':''} avec Victor (${room}). Temps : ${$('stat').textContent.replace('⏱ ','')}.`
-      :`Le coupable était ${P.people[m].name}, le seul suspect dans la même pièce que Victor (${room}).`;
+      :`Le coupable était ${P.people[m].name}, ${P.people[m].g==='f'?'la seule suspecte':'le seul suspect'} dans la même pièce que Victor (${room}).`;
     $('acRow').innerHTML='<button class="pri" data-n>Nouvelle affaire</button><button data-x>Fermer</button>';
     tick();
   }else if(b.dataset.n!=null){$('accuse').close();newGame()}
