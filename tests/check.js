@@ -5,30 +5,12 @@ const fs=require('fs'),path=require('path');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const src=html.match(/<script type="text\/plain" id="gensrc">([\s\S]*?)<\/script>/)[1];
 const bank=JSON.parse(html.match(/<script type="application\/json" id="bank">([\s\S]*?)<\/script>/)[1]);
-const G=new Function('module',src+';return {OBJ,ROOM_DET,evalClue,countSol,murderOK,generate}')({});
+const G=new Function('module',src+';return {OBJ,ROOM_DET,evalClue,countSol,murderOK,generate,parseClue}')({});
 const CODE={c:'chaise',l:'lit',t:'tapis',p:'plante',r:'table',e:'etagere'};
-const OBJNAME={chaise:'chaise',lit:'lit',tapis:'tapis',plante:'plante',table:'table',étagère:'etagere'};
 let fails=0;const fail=(...a)=>{fails++;console.log('ÉCHEC',...a)};
 
-// retrouve une contrainte à partir du texte d'un indice
-function parse(text,P){
-  const idx=n=>P.people.findIndex(p=>p.name===n);
-  const NAME='([A-ZÉ][a-zéèëï]+)',Q="qu(?:e |')";
-  const room=det=>{const k=G.ROOM_DET.indexOf(det);return P.roomName.indexOf(k)};
-  let m;
-  if(m=text.match(new RegExp(`^${NAME} est dans un coin de la maison\\.$`)))return{t:'corner',who:[idx(m[1])]};
-  if(m=text.match(new RegExp(`^${NAME} est contre un mur extérieur\\.$`)))return{t:'edge',who:[idx(m[1])]};
-  if(m=text.match(new RegExp(`^${NAME} n'est pas dans la même pièce ${Q}${NAME}\\.$`)))return{t:'diff',who:[idx(m[1]),idx(m[2])]};
-  if(m=text.match(new RegExp(`^${NAME} est dans la même pièce ${Q}${NAME}\\.$`)))return{t:'same',who:[idx(m[1]),idx(m[2])]};
-  if(m=text.match(new RegExp(`^${NAME} est plus haut ${Q}${NAME} sur le plan\\.$`)))return{t:'above',who:[idx(m[1]),idx(m[2])]};
-  if(m=text.match(new RegExp(`^${NAME} est plus à gauche ${Q}${NAME} sur le plan\\.$`)))return{t:'left',who:[idx(m[1]),idx(m[2])]};
-  if(m=text.match(new RegExp(`^${NAME} est seule? dans sa pièce\\.$`))){const p=idx(m[1]);return{t:'alone',who:[p,...P.people.map((_,q)=>q).filter(q=>q!==p)]}}
-  if(m=text.match(new RegExp(`^${NAME} est sur une? (\\S+)\\.$`)))return{t:'on',who:[idx(m[1])],v:OBJNAME[m[2]]};
-  if(m=text.match(new RegExp(`^${NAME} est à côté d'une? (\\S+)\\.$`)))return{t:'adj',who:[idx(m[1])],v:OBJNAME[m[2]]};
-  if(m=text.match(new RegExp(`^${NAME} n'est pas dans (.+)\\.$`)))return{t:'notin',who:[idx(m[1])],v:room(m[2])};
-  if(m=text.match(new RegExp(`^${NAME} est dans (.+)\\.$`)))return{t:'in',who:[idx(m[1])],v:room(m[2])};
-  return null;
-}
+// même analyseur d'indices que la page (sert aussi à rayer les indices respectés)
+const parse=(text,P)=>G.parseClue(text,P);
 
 function checkPuzzle(P,label){
   const N=P.N;

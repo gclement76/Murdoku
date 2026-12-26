@@ -28,7 +28,7 @@ Pour ne pas faire attendre, le jeu prépare la partie suivante en arrière-plan 
 
 ## Fonctions
 
-Minuteur, mode « ✕ Marquer » pour éliminer des cases, bouton Indice, annuler, tout effacer, conflits ligne/colonne surlignés, thème clair ou sombre selon le système, jouable au clavier.
+Indices rayés (avec une coche) dès qu'ils sont respectés par le placement en cours, minuteur, mode « ✕ Marquer » pour éliminer des cases, bouton Indice, annuler, tout effacer, conflits ligne/colonne surlignés, thème clair ou sombre selon le système, jouable au clavier.
 
 ## Jouer
 
